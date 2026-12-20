@@ -5,7 +5,7 @@
 // against its own cookie and does the token exchange with its PKCE verifier.
 // Nothing is stored here and there are no secrets.
 
-const APP = /^[a-z0-9-]+$/;
+const APP = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/;
 
 export function target(url) {
 	const state = url.searchParams.get('state') ?? '';
@@ -17,11 +17,19 @@ export function target(url) {
 
 export default {
 	fetch(request) {
+		if (request.method !== 'GET' && request.method !== 'HEAD') {
+			return new Response('Method not allowed', { status: 405, headers: { allow: 'GET, HEAD' } });
+		}
 		const to = target(new URL(request.url));
 		if (!to) return new Response('Not found', { status: 404 });
 		return new Response(null, {
 			status: 302,
-			headers: { location: to, 'referrer-policy': 'no-referrer', 'cache-control': 'no-store' }
+			headers: {
+				location: to,
+				'referrer-policy': 'no-referrer',
+				'cache-control': 'no-store',
+				'x-content-type-options': 'nosniff'
+			}
 		});
 	}
 };

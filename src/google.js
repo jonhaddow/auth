@@ -39,6 +39,14 @@ export async function startSignIn(cookies, clientId, hostname) {
 	return `${AUTHORIZE}?${query}`;
 }
 
+function safeEqual(a, b) {
+	const x = new TextEncoder().encode(a);
+	const y = new TextEncoder().encode(b);
+	let diff = x.length ^ y.length;
+	for (let i = 0; i < Math.max(x.length, y.length); i++) diff |= (x[i] ?? 0) ^ (y[i] ?? 0);
+	return diff === 0;
+}
+
 // Handles Google's reply on /auth/callback: clears the cookies, checks the
 // state, swaps the code for an ID token and checks it. Returns { email } (a
 // verified address) or { error }, logged here without the code or tokens:
@@ -51,7 +59,8 @@ export async function finishSignIn(cookies, url, clientId, clientSecret) {
 	cookies.delete(VERIFIER, { path: '/' });
 
 	const code = url.searchParams.get('code');
-	if (!code || !state || !verifier || url.searchParams.get('state') !== state) {
+	const gotState = url.searchParams.get('state') ?? '';
+	if (!code || !state || !verifier || !safeEqual(gotState, state)) {
 		console.warn('Sign-in failed: missing or mismatched state', {
 			hasCode: !!code,
 			hasStateCookie: !!state,
@@ -86,7 +95,8 @@ async function exchange(clientId, clientSecret, code, verifier) {
 			redirect_uri: REDIRECT_URI,
 			client_id: clientId,
 			client_secret: clientSecret
-		})
+		}),
+		signal: AbortSignal.timeout(10_000)
 	});
 	const body = await res.json().catch(() => ({}));
 	if (!res.ok || typeof body.id_token !== 'string')
@@ -106,8 +116,8 @@ async function exchange(clientId, clientSecret, code, verifier) {
 		emailVerified: claims.email_verified === true && typeof claims.email === 'string'
 	};
 	if (!Object.values(checks).every(Boolean))
-		throw new SignInError('ID token checks failed', { ...checks, email: claims.email });
-	return claims.email;
+		throw new SignInError('ID token checks failed', checks);
+	return claims.email.toLowerCase();
 }
 
 function decodeClaims(idToken) {

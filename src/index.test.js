@@ -16,7 +16,19 @@ test('forwards the whole query to the app named in state', () => {
 });
 
 test('refuses anything that is not a plain subdomain', () => {
-	for (const state of ['', 'xyz', '.xyz', 'evil/x.y', 'x:1.y', 'Plants.x', 'auth.x', 'a@b.x'])
+	for (const state of [
+		'',
+		'xyz',
+		'.xyz',
+		'-bad.x',
+		'bad-.x',
+		`${'a'.repeat(64)}.x`,
+		'evil/x.y',
+		'x:1.y',
+		'Plants.x',
+		'auth.x',
+		'a@b.x'
+	])
 		assert.equal(t(`/callback?state=${encodeURIComponent(state)}`), null, state);
 	assert.equal(t('/other?state=plants.x'), null);
 });
