@@ -1,0 +1,21 @@
+# Unit tests on every PR. Not again on main after a merge: the PR already ran
+# them, and Actions minutes are limited.
+name: Checks
+on:
+  pull_request:
+
+# A new push to a PR cancels its run that's still going.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - run: npm test
