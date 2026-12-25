@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, test } from 'node:test';
+import * as googleModule from './google.js';
 import { REDIRECT_URI, finishSignIn, startSignIn } from './google.js';
 
 const realFetch = globalThis.fetch;
@@ -97,4 +99,12 @@ test('finishSignIn refuses a failed exchange or bad claims', async () => {
 	}
 	google(200, { id_token: 'junk' });
 	await refused();
+});
+
+test('google.d.ts declares the same exports as google.js', () => {
+	const dts = readFileSync(new URL('./google.d.ts', import.meta.url), 'utf8');
+	const declared = [...dts.matchAll(/^export\s+(?:const|let|var|function|class)\s+(\w+)/gm)]
+		.map((m) => m[1])
+		.sort();
+	assert.deepEqual(declared, Object.keys(googleModule).sort());
 });
